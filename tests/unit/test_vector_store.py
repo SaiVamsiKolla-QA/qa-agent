@@ -196,3 +196,37 @@ def test_vector_store_reset_collection_reraises_unexpected_exception(
 
     with pytest.raises(ValueError, match="simulated unexpected failure"):
         reset_collection()
+
+
+def test_replacement_embedding_failure_preserves_existing_corpus(monkeypatch) -> None:
+    """Failed preparation must not delete the previously indexed documents."""
+    add_chunks(_make_chunks(["original corpus"], source_doc="old.pdf"))
+    before = _vs._get_collection().get()
+
+    def fail_embedding(texts: list[str]) -> list[list[float]]:
+        raise RuntimeError("synthetic embedding failure")
+
+    monkeypatch.setattr(_vs, "embed_texts", fail_embedding)
+    with pytest.raises(RuntimeError, match="synthetic embedding failure"):
+        add_chunks(_make_chunks(["replacement"], source_doc="new.pdf"), replace=True)
+    after = _vs._get_collection().get()
+    assert after["ids"] == before["ids"]
+    assert after["documents"] == before["documents"]
+    assert after["metadatas"] == before["metadatas"]
+
+
+def test_replacement_success_replaces_instead_of_appending() -> None:
+    """Replacement retains the existing replace-on-ingest behavior."""
+    add_chunks(_make_chunks(["old one", "old two"], source_doc="old.pdf"))
+    add_chunks(_make_chunks(["new corpus"], source_doc="new.pdf"), replace=True)
+    stored = _vs._get_collection().get()
+    assert stored["documents"] == ["new corpus"]
+    assert stored["metadatas"][0]["source_doc"] == "new.pdf"
+
+
+def test_empty_replacement_preserves_existing_corpus() -> None:
+    """An empty replacement is rejected without removing the old documents."""
+    add_chunks(_make_chunks(["original corpus"]))
+    with pytest.raises(ValueError, match="empty chunks"):
+        add_chunks([], replace=True)
+    assert _vs._get_collection().get()["documents"] == ["original corpus"]
