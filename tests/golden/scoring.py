@@ -80,3 +80,39 @@ def score_abstain_trigger(answer: str) -> tuple[bool, dict]:
         "matches_abstain": matches,
         "actual_first_50_chars": stripped[:50],
     }
+
+
+def evaluate_answer(answer: str, entry: dict) -> dict:
+    """Evaluate an answer once using the existing golden-case scoring policy.
+
+    Args:
+        answer: Already-generated answer; this function never calls the model.
+        entry: Golden case with its type and independent scoring expectations.
+
+    Returns:
+        Answer, overall status and each dimension's result with diagnostics.
+
+    Raises:
+        ValueError: If the case type is unsupported.
+    """
+    if entry["type"] == "abstain_trigger":
+        dimensions = {"abstain_trigger": score_abstain_trigger(answer)}
+    elif entry["type"] == "istqb":
+        dimensions = {
+            "concept_correctness": score_concept_correctness(
+                answer, entry["expected_keywords"]
+            ),
+            "terminology_coverage": score_terminology_coverage(
+                answer, entry["canonical_terms"]
+            ),
+            "hallucination_absence": score_hallucination_absence(
+                answer, entry["banned_phrases"], entry["expected_topics"]
+            ),
+        }
+    else:
+        raise ValueError(f"Unsupported golden case type: {entry['type']}")
+    return {
+        "answer": answer,
+        "overall": all(passed for passed, _ in dimensions.values()),
+        **dimensions,
+    }

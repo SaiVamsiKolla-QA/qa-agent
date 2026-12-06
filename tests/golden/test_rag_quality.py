@@ -6,12 +6,7 @@ from pathlib import Path
 import pytest
 
 from qa_agent.agents import qa_expert
-from tests.golden.scoring import (
-    score_abstain_trigger,
-    score_concept_correctness,
-    score_hallucination_absence,
-    score_terminology_coverage,
-)
+from tests.golden.scoring import evaluate_answer
 
 pytestmark = [pytest.mark.golden]
 
@@ -27,21 +22,16 @@ def test_istqb_question(entry: dict) -> None:
 
     answer = qa_expert.answer(entry["question"])
 
+    result = evaluate_answer(answer, entry)
     failures = []
-
-    cc_pass, cc_details = score_concept_correctness(answer, entry["expected_keywords"])
-    if not cc_pass:
-        failures.append(f"Concept correctness FAIL: {cc_details}")
-
-    tc_pass, tc_details = score_terminology_coverage(answer, entry["canonical_terms"])
-    if not tc_pass:
-        failures.append(f"Terminology coverage FAIL: {tc_details}")
-
-    ha_pass, ha_details = score_hallucination_absence(
-        answer, entry["banned_phrases"], entry["expected_topics"]
-    )
-    if not ha_pass:
-        failures.append(f"Hallucination absence FAIL: {ha_details}")
+    for name in (
+        "concept_correctness",
+        "terminology_coverage",
+        "hallucination_absence",
+    ):
+        passed, details = result[name]
+        if not passed:
+            failures.append(f"{name.replace('_', ' ').capitalize()} FAIL: {details}")
 
     if failures:
         preview = answer[:300]
@@ -55,5 +45,5 @@ def test_abstain_trigger(entry: dict) -> None:
         pytest.skip("not an abstain_trigger entry")
 
     answer = qa_expert.answer(entry["question"])
-    passed, details = score_abstain_trigger(answer)
+    passed, details = evaluate_answer(answer, entry)["abstain_trigger"]
     assert passed, f"Expected abstain message, got: {details}"
