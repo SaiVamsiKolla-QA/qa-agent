@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from qa_agent.cli import _cmd_ask, _cmd_ping
+from qa_agent.cli import _cmd_ask, _cmd_ingest, _cmd_ping
 from qa_agent.llm_client import MimikUnavailableError
 
 
@@ -54,3 +54,17 @@ def test_cmd_ask_exits_with_error_on_mimik_unavailable(
     stderr = capsys.readouterr().err
     assert "Error: mimik is not reachable" in stderr
     assert "test ask failure" in stderr
+
+
+def test_cmd_ingest_delegates_safe_replacement(tmp_path) -> None:
+    """The CLI delegates replacement ownership without resetting storage itself."""
+    chunks = [{"text": "synthetic chunk"}]
+    with (
+        patch("qa_agent.cli.pdf_loader.load_pdf", return_value=[{"page": 1}]),
+        patch("qa_agent.cli.chunker.chunk_texts", return_value=chunks),
+        patch("qa_agent.cli.vector_store.add_chunks") as add,
+        patch("qa_agent.cli.vector_store.reset_collection") as reset,
+    ):
+        _cmd_ingest(argparse.Namespace(pdf_path=tmp_path / "synthetic.pdf"))
+    add.assert_called_once_with(chunks, replace=True)
+    reset.assert_not_called()

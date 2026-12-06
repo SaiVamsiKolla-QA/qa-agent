@@ -24,18 +24,21 @@ def _get_collection() -> chromadb.Collection:
     )
 
 
-def add_chunks(chunks: list[dict]) -> None:
+def add_chunks(chunks: list[dict], *, replace: bool = False) -> None:
     """Embed and store a list of chunk dicts in the vector store.
 
     Args:
         chunks: Chunk dicts from chunker.chunk_texts, each with keys
             text, source_doc, page, chunk_index, chunk_id.
+        replace: Replace the collection after embedding and metadata preparation.
+            A storage failure after reset is not atomic and can lose the corpus.
     """
     if not chunks:
+        if replace:
+            raise ValueError("Cannot replace the collection with empty chunks")
         logger.debug("vector_store_add_skipped reason=empty_chunks")
         return
 
-    collection = _get_collection()
     texts = [c["text"] for c in chunks]
     vectors = embed_texts(texts)
     ids = [c["chunk_id"] for c in chunks]
@@ -48,6 +51,9 @@ def add_chunks(chunks: list[dict]) -> None:
         for c in chunks
     ]
 
+    if replace:
+        reset_collection()
+    collection = _get_collection()
     collection.add(documents=texts, embeddings=vectors, ids=ids, metadatas=metadatas)
 
     logger.info(

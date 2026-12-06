@@ -18,38 +18,10 @@ sys.path.insert(0, str(_REPO_ROOT))
 
 from qa_agent.agents import qa_expert  # noqa: E402
 from qa_agent.config import settings  # noqa: E402
-from tests.golden.scoring import (  # noqa: E402
-    score_abstain_trigger,
-    score_concept_correctness,
-    score_hallucination_absence,
-    score_terminology_coverage,
-)
+from tests.golden.scoring import evaluate_answer  # noqa: E402
 
 _GOLDEN_PATH = _REPO_ROOT / "tests" / "golden" / "golden_set.json"
 _RESULTS_PATH = _REPO_ROOT / "RESULTS.md"
-
-
-def _run_istqb(entry: dict) -> dict:
-    answer = qa_expert.answer(entry["question"])
-    cc_pass, cc_details = score_concept_correctness(answer, entry["expected_keywords"])
-    tc_pass, tc_details = score_terminology_coverage(answer, entry["canonical_terms"])
-    ha_pass, ha_details = score_hallucination_absence(
-        answer, entry["banned_phrases"], entry["expected_topics"]
-    )
-    overall = cc_pass and tc_pass and ha_pass
-    return {
-        "answer": answer,
-        "overall": overall,
-        "concept_correctness": (cc_pass, cc_details),
-        "terminology_coverage": (tc_pass, tc_details),
-        "hallucination_absence": (ha_pass, ha_details),
-    }
-
-
-def _run_abstain(entry: dict) -> dict:
-    answer = qa_expert.answer(entry["question"])
-    passed, details = score_abstain_trigger(answer)
-    return {"answer": answer, "overall": passed, "abstain_trigger": (passed, details)}
 
 
 def _fmt(passed: bool) -> str:
@@ -62,10 +34,9 @@ def main() -> None:
 
     for entry in entries:
         print(f"  Running {entry['id']} ({entry['type']})...")
-        if entry["type"] == "istqb":
-            results.append((entry, _run_istqb(entry)))
-        elif entry["type"] == "abstain_trigger":
-            results.append((entry, _run_abstain(entry)))
+        if entry["type"] in {"istqb", "abstain_trigger"}:
+            result = evaluate_answer(qa_expert.answer(entry["question"]), entry)
+            results.append((entry, result))
         else:
             print(f"  WARNING: unknown type '{entry['type']}' — skipping")
 

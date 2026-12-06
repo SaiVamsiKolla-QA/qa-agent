@@ -305,3 +305,20 @@ Focus areas: AI agents, QA automation, RAG systems, Python engineering.
 ## License
 
 MIT
+
+## Reliability updates
+
+The LLM gateway owns timeout retries: at most two SDK calls, separated by a
+2-second backoff, with SDK automatic retries disabled. Connection failures are
+reported immediately. This is a per-request timeout policy, not an overall
+wall-clock deadline.
+
+Ingestion prepares embeddings and chunk metadata before resetting the collection.
+A preparation failure leaves the previous corpus intact. Successful ingestion
+still replaces the corpus; storage failures after reset are not atomic and can
+leave it empty. Empty replacements are rejected.
+
+The golden pytest harness and Markdown report runner share deterministic answer
+evaluation in `tests/golden/scoring.py`. Existing thresholds and dimensions remain
+unchanged, and the DeepEval gate retains its separate fractional-coverage policy.
+These checks do not improve or establish live model answer quality.

@@ -33,6 +33,7 @@ def chat(system_prompt: str, user_message: str) -> str:
         base_url=settings.mimik_endpoint,
         api_key=settings.mimik_api_key,
         timeout=settings.llm_timeout,
+        max_retries=0,  # This module owns the single timeout retry.
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -57,18 +58,18 @@ def chat(system_prompt: str, user_message: str) -> str:
                 raise RuntimeError("LLM returned an empty response")
             return content
 
-        except APIConnectionError as exc:
-            raise MimikUnavailableError(
-                f"Cannot reach mimik at {settings.mimik_endpoint}"
-            ) from exc
-
-        except APITimeoutError:
+        except APITimeoutError as exc:
             if attempt == 0:
                 logger.debug("llm_timeout attempt=1 retrying after 2s")
                 time.sleep(2)
                 continue
             raise MimikUnavailableError(
                 f"mimik timed out after {settings.llm_timeout}s"
-            )
+            ) from exc
+
+        except APIConnectionError as exc:
+            raise MimikUnavailableError(
+                f"Cannot reach mimik at {settings.mimik_endpoint}"
+            ) from exc
 
     raise MimikUnavailableError("LLM request failed after retry")

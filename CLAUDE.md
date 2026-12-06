@@ -131,7 +131,7 @@ These parameters drive RAG quality. All of them live in `config.py` and are over
 - **`config.py`** — loads environment, validates via pydantic-settings. Single source of truth for endpoints, model names, file paths, retrieval parameters.
 - **`llm_client.py`** — sole gateway to mimik AI Foundation. Every LLM call goes through this module. Owns retry and timeout policy. Concrete endpoint: `POST http://localhost:8083/mimik-ai/openai/v1/chat/completions`. Do not invent variants.
 - **`embeddings.py`** — wraps sentence-transformers. Stateless. Text in, vectors out. **Must support batched embedding during ingestion** — never embed one chunk at a time in a loop. Default batch size = 32, tunable via config.
-- **`vector_store.py`** — wraps ChromaDB. Owns ingest and query. No LLM logic here.
+- **`vector_store.py`** — wraps ChromaDB. Owns ingest and query. Prepares embeddings and metadata before destructive replacement; post-reset storage failure is not atomic. No LLM logic here.
 - **`pdf_loader.py`, `chunker.py`** — pure functions. Input in, output out, no side effects.
 - **`agents/*.py`** — orchestrate tools to answer a query. One agent per file. Agents never import from each other.
 - **`prompts/*.txt`** — versioned system prompts loaded at runtime. Behavior enforced by these prompts is specified in *Prompt Requirements* below.
